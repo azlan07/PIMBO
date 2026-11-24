@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id" data-type="software" data-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f4"><meta name="description" content="Catat pengeluaran, pemasukan, dan anggaran bulanan di browser. Versi mandiri dengan data tersimpan di perangkat ini.">
+  <meta name="page-type" content="software"><meta name="site-kind" content="software">
+  <meta property="og:title" content="PIMBO"><meta property="og:description" content="pitih ambo untuk ambo"><meta property="og:type" content="website">
+  <meta name="author" content="utiedev">
+  <title>PIMBO</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="extended.css">
+</head>
+<body>
+  <a class="skip" href="#main">Lewati ke catatan</a>
+  <aside class="sidebar">
+    <a class="brand" href="#ringkasan" aria-label="PIMBO, buka ringkasan" title="PIMBO"><img src="icon.svg" width="42" height="42" alt=""><span class="brand-copy">PIMBO<small>pitih ambo untuk ambo</small></span></a>
+    <p class="nav-label">Keuangan</p>
+    <nav id="main-nav" aria-label="Navigasi utama"></nav>
+    <div class="sidebar-bottom"><div class="local-note"><strong>Tersimpan di perangkat</strong><button class="text-button" data-action="backup">Unduh cadangan</button></div></div>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="mobile-brand" href="#ringkasan" aria-label="PIMBO, buka ringkasan"><img src="icon.svg" width="36" height="36" alt=""><span><strong>PIMBO</strong><small>pitih ambo untuk ambo</small></span></a>
+      <span class="crumb"><span id="book-crumb">Pribadi</span><span class="crumb-separator">/</span><strong id="breadcrumb">Ringkasan</strong></span>
+      <div class="topbar-tools"><span class="local-status"><span data-icon="monitor"></span>Di perangkat ini</span><button class="icon-button mobile-settings" id="mobile-settings-trigger" data-action="open-settings" type="button" aria-label="Buka pengaturan" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings"></span></button></div>
+    </header>
+    <main id="main" tabindex="-1"><noscript>Aplikasi ini memerlukan JavaScript untuk menyimpan dan menghitung transaksi. Aktifkan JavaScript di browser.</noscript></main>
+    <footer class="app-footer"><span>PIMBO · Dibuat oleh <strong>utiedev</strong></span><span>Data di browser ini · <a href="#pengaturan">Kelola cadangan</a></span></footer>
+  </div>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="settings-dialog-header">
+      <h1 id="settings-title">Pengaturan</h1>
+      <form method="dialog"><button class="icon-button" type="submit" aria-label="Tutup pengaturan" autofocus><span data-icon="close"></span></button></form>
+    </div>
+    <div id="settings-dialog-body"></div>
+    <p id="settings-feedback" role="status"></p>
+    <footer class="settings-dialog-credit">Dibuat oleh <strong>utiedev</strong></footer>
+  </dialog>
+  <dialog id="form-dialog" aria-labelledby="dialog-title"><form id="editor"><div class="dialog-top"><div><p class="eyebrow" id="dialog-eyebrow">Catatan keuangan</p><h2 id="dialog-title">Catat transaksi</h2></div><button class="icon-button" type="button" data-action="close-dialog" aria-label="Tutup formulir">✕</button></div><div id="form-fields"></div><p class="form-error" id="form-error" role="alert"></p><div class="dialog-actions"><button class="button secondary" type="button" data-action="close-dialog">Batal</button><button class="button primary" type="submit" id="save-button">Simpan transaksi</button></div></form></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>
