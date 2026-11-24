@@ -31,6 +31,10 @@ Buka http://127.0.0.1:5173. `npm start` menjalankan perintah yang sama. Untuk ho
 | `dist/vendor/xlsx.mjs` | SheetJS CE 0.20.3 untuk pemrosesan Excel lokal |
 | `test/finance.test.mjs` | Tes logika keuangan dan pertukaran data |
 
+## Deploy ke Vercel
+
+Impor repositori ini dan biarkan **Root Directory** di akar repositori. `vercel.json` memilih preset **Other**, melewati build, dan menerbitkan isi `dist/` sehingga PIMBO terbuka langsung di `/`. Untuk proyek yang sudah ada, deploy commit terbaru dari branch produksi agar konfigurasi ini terpakai.
+
 ## Fitur
 
 - Buku kas pribadi, usaha, proyek, dan lainnya. Rekening/transaksi/anggaran/jadwal/utang terpisah per buku; laporan dapat digabung.
