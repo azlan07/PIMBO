@@ -6,8 +6,6 @@ Aplikasi web untuk mencatat transaksi, menyusun anggaran, dan mengelola beberapa
 
 ## Preview
 
-[Buka PIMBO](https://catatu-web-mandiri.littlecup4.chatgpt.site). Tautan hosting ini privat dan dapat meminta login ChatGPT.
-
 ![Ringkasan PIMBO di desktop dalam mode gelap dengan transaksi contoh](docs/preview-desktop.jpg)
 
 <img src="docs/preview-mobile.jpg" width="320" alt="Popup Pengaturan PIMBO di HP dalam mode gelap">
@@ -68,17 +66,17 @@ Aplikasi beserta pustaka Excel disimpan dalam cache service worker. Perangkat ha
 
 ## Impor dan cadangan
 
-Baris pertama CSV/Excel harus berupa nama kolom. Kolom minimum: tanggal, jenis, nominal, kategori; rekening dapat dipilih sebagai default. Jenis yang diterima: pemasukan, pengeluaran, transfer. Format tanggal YYYY-MM-DD atau DD/MM/YYYY; format angka dipilih pada pratinjau. Nama kategori/rekening harus sudah dibuat. Semua baris invalid harus diperbaiki sebelum impor; duplikat berdasarkan tanggal, jenis, nominal, catatan, rekening, kategori dan biaya dilewati.
+Baris pertama CSV/Excel harus berupa nama kolom. Kolom minimum: tanggal, jenis, nominal, kategori; rekening dapat dipilih sebagai default. Jenis yang diterima: pemasukan, pengeluaran, transfer. Format tanggal YYYY-MM-DD atau DD/MM/YYYY; format angka dipilih pada pratinjau. Nama kategori/rekening harus sudah dibuat. Semua baris invalid harus diperbaiki sebelum impor; baris yang sudah tersimpan (tanggal, jenis, nominal, catatan, rekening, kategori dan biaya sama) dilewati sebanyak jumlah yang ada; baris kembar dalam satu berkas tetap diimpor. Nominal dengan pemisah yang tidak sesuai format angka ditolak.
 
 Transaksi utang/piutang tidak diimpor dari tabel karena memerlukan hubungan data pokok/pembayaran. Gunakan JSON untuk memindahkan seluruh data termasuk hubungan tersebut. Format JSON PITIHDEN dan Catatu asli tidak langsung kompatibel dengan cadangan mandiri ini.
 
-`localStorage` menggunakan kunci lama `catatu-mandiri-v1` agar data v1 ditemukan, dengan schema `version: 2`. Satu snapshot sebelum migrasi/impor/pemulihan/penghapusan disimpan pada `catatu-mandiri-v1-recovery`. Snapshot bukan pengganti backup berkala. Semua JSON/CSV/Excel berupa data keuangan teks biasa, tanpa enkripsi file.
+`localStorage` menggunakan kunci lama `catatu-mandiri-v1` agar data v1 ditemukan, dengan schema `version: 2`. Satu snapshot sebelum migrasi/impor/pemulihan/penghapusan disimpan pada `catatu-mandiri-v1-recovery`. Bila penyimpanan penuh, aplikasi meminta persetujuan, mengunduh data lama sebagai berkas, lalu menyimpan tanpa snapshot. Snapshot bukan pengganti backup berkala. Semua JSON/CSV/Excel berupa data keuangan teks biasa, tanpa enkripsi file.
 
 Menghapus data browser, memakai mode privat, mengganti browser atau domain dapat menghilangkan akses ke catatan. Unduh JSON secara berkala. Tidak ada data pengguna maupun data uji yang disertakan dalam aplikasi.
 
 ## Cakupan yang dikeluarkan
 
-Sesuai permintaan: tidak ada scan struk/gambar/PDF, suara, insight/layanan AI, kurs/multi-mata uang, investasi, login aplikasi, keluarga/anggota, patungan, maupun sinkronisasi. Akses privat hosting Sites dapat meminta login ChatGPT; itu merupakan gerbang hosting, bukan sistem akun aplikasi.
+Sesuai permintaan: tidak ada scan struk/gambar/PDF, suara, insight/layanan AI, kurs/multi-mata uang, investasi, login aplikasi, keluarga/anggota, patungan, maupun sinkronisasi.
 
 ## Pengujian
 

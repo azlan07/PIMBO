@@ -18,6 +18,7 @@ export function validDate(v) {
   if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v<'1900-01-01'||v>'2200-12-31')return false;
   const d=new Date(v+'T12:00:00');return Number.isFinite(d.getTime())&&localDate(d)===v;
 }
+export function parseMoney(v){const raw=String(v??'').replace(/^\s*(-?)\s*Rp\s*/i,'$1').trim();return /^-?(\d+|\d{1,3}(\.\d{3})+)$/.test(raw)?Number(raw.replaceAll('.','')):NaN;}
 export function monthRange(month) {
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Bulan tidak valid.');
   const d=new Date(month+'-01T12:00:00');return {start:month+'-01',end:localDate(new Date(d.getFullYear(),d.getMonth()+1,0,12))};
@@ -27,6 +28,7 @@ export function cycleRange(month,payday=1) {
   const at=m=>m+'-'+String(Math.min(payday,Number(monthRange(m).end.slice(8)))).padStart(2,'0');
   const start=at(month),d=new Date(at(shiftMonth(month,1))+'T12:00:00');d.setDate(d.getDate()-1);return {start,end:localDate(d)};
 }
+export function currentCycleMonth(payday,today=localDate()){const month=today.slice(0,7);return today<cycleRange(month,payday).start?shiftMonth(month,-1):month;}
 export function emptyState() {
   return {version:2,books:[{id:'personal',name:'Pribadi',type:'personal',payday:1}],activeBookId:'personal',
     wallets:[{id:'cash',bookId:'personal',name:'Tunai',initial:0,icon:'👛',type:'cash',limit:0}],
@@ -47,7 +49,7 @@ function migrateV1(old) {
   assert(old.wallets.length>0&&old.budgets&&typeof old.budgets==='object'&&!Array.isArray(old.budgets),'Cadangan lama tidak valid.');
   next.wallets=old.wallets.map(w=>({...w,bookId:'personal',type:'cash',limit:0}));
   next.transactions=old.transactions.map(t=>{
-    assert(['income','expense','transfer'].includes(t.type)&&seeds.slice(0,10).some(c=>c[0]===t.category),'Kategori cadangan lama tidak valid.');
+    assert(['income','expense','transfer'].includes(t.type)&&(t.type==='transfer'||seeds.slice(0,10).some(c=>c[0]===t.category)),'Kategori cadangan lama tidak valid.');
     return {...t,bookId:'personal',category:t.type==='transfer'?null:t.type==='income'&&!['Gaji','Usaha'].includes(t.category)?'Pendapatan lain':t.category,fee:0};
   });
   for(const [month,values]of Object.entries(old.budgets)){
@@ -138,6 +140,8 @@ export function processOccurrence(s,r,index,{skip=false}={}){
   if(!skip&&!s.transactions.some(t=>t.scheduleId===r.id&&t.occurrence===date))s.transactions.push({id:`recur-${r.id}-${date}`,bookId:r.bookId,type:r.type,amount:r.amount,note:r.note,date,wallet:r.wallet,category:r.category,fee:0,scheduleId:r.id,occurrence:date});
   r.nextIndex++;return s;
 }
+// Reactivating a paused schedule must not book the paused period.
+export function resumeSchedule(r,today=localDate()){for(let d=occurrenceDate(r);validDate(d)&&d<today&&(!r.endDate||d<=r.endDate);d=occurrenceDate(r))r.nextIndex++;}
 export function materializeRecurring(s,today=localDate()) {let count=0;for(const item of dueOccurrences(s,today,'auto')){processOccurrence(s,item.schedule,item.index);count++;}return count;}
 export function transactionRows(s,options={}){
   return [['Tanggal','Jenis','Catatan','Kategori','Dompet','Dompet tujuan','Nominal IDR','Biaya transfer','Buku kas','Pokok','Bunga'],...summary(s,options).transactions.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,{income:'Pemasukan',expense:'Pengeluaran',transfer:'Transfer',debt:t.debtEvent==='opening'?'Pencairan utang/piutang':'Pembayaran utang/piutang'}[t.type],t.note,s.categories.find(c=>c.id===t.category)?.name||'',s.wallets.find(w=>w.id===t.wallet)?.name||'',s.wallets.find(w=>w.id===t.toWallet)?.name||'',t.amount,t.fee||0,s.books.find(b=>b.id===t.bookId)?.name||'',t.principal||0,t.interest||0])];
@@ -152,13 +156,14 @@ export function parseCSV(text){
 }
 const normalize=v=>String(v??'').trim().toLocaleLowerCase('id-ID');
 export function importDraft(s,rows,mapping,{bookId=s.activeBookId,defaultWallet,numberFormat='id'}={}){
-  const result={valid:[],invalid:[],duplicates:[]},seen=new Set();
+  const result={valid:[],invalid:[],duplicates:[],skipped:[]},seen=new Map();
   const signature=t=>JSON.stringify([t.bookId,t.date,t.type,t.amount,normalize(t.note),t.wallet,t.toWallet||'',t.category||'',t.fee||0]);
-  s.transactions.forEach(t=>seen.add(signature(t)));
-  function amount(v){if(typeof v==='number')return v;let raw=String(v??'').replace(/Rp\s*/gi,'').trim();if(numberFormat==='id')raw=raw.replaceAll('.','').replace(',','.');else raw=raw.replaceAll(',','');return raw===''?NaN:Number(raw);}
+  s.transactions.forEach(t=>{const k=signature(t);seen.set(k,(seen.get(k)||0)+1);});
+  function amount(v){if(typeof v==='number')return v;const raw=String(v??'').replace(/Rp\s*/gi,'').trim(),id=numberFormat==='id';if(!(id?/^(\d+|\d{1,3}(\.\d{3})+)(,0+)?$/:/^(\d+|\d{1,3}(,\d{3})+)(\.0+)?$/).test(raw))return NaN;return Number(id?raw.replaceAll('.','').replace(',','.'):raw.replaceAll(',',''));}
   for(let i=1;i<rows.length;i++){const row=rows[i];if(!row.some(v=>String(v??'').trim()))continue;
     try{
-      const get=k=>mapping[k]===undefined||mapping[k]===null||mapping[k]===''?'':row[Number(mapping[k])]??'';
+      const get=k=>{const v=mapping[k]===undefined||mapping[k]===null||mapping[k]===''?'':row[Number(mapping[k])]??'';return typeof v==='string'?v.replace(/^'(?=\s*[=+@-]|[\t\r\n])/,''):v;};
+      if(/^(pencairan|pembayaran) utang\/piutang$/.test(normalize(get('type')))){result.skipped.push({row:i+1});continue;}
       let date=get('date');if(date instanceof Date)date=localDate(date);else date=String(date).trim();if(/^\d{2}[/-]\d{2}[/-]\d{4}$/.test(date)){const[d,m,y]=date.split(/[/-]/);date=`${y}-${m}-${d}`;}
       assert(validDate(date),'Tanggal harus YYYY-MM-DD atau DD/MM/YYYY.');
       const type=({pemasukan:'income',income:'income',masuk:'income',pengeluaran:'expense',expense:'expense',keluar:'expense',transfer:'transfer'})[normalize(get('type'))];
@@ -170,7 +175,7 @@ export function importDraft(s,rows,mapping,{bookId=s.activeBookId,defaultWallet,
       assert(money(t.amount)&&t.amount>0,'Nominal harus Rupiah bulat positif.');assert(text(t.note),'Catatan maksimal 160 karakter.');
       if(type==='transfer'){t.toWallet=wallets.find(w=>normalize(w.name)===normalize(get('toWallet')))?.id;t.fee=get('fee')===''?0:amount(get('fee'));assert(t.toWallet&&t.toWallet!==wallet&&money(t.fee),'Dompet tujuan atau biaya transfer tidak valid.');}
       else{const candidates=s.categories.filter(c=>c.type===type&&normalize(c.name)===normalize(get('category')));assert(candidates.length===1,'Kategori tidak ditemukan atau ambigu; buat kategori lebih dahulu.');t.category=candidates[0].id;}
-      const key=signature(t);if(seen.has(key))result.duplicates.push({row:i+1,note:t.note});else{seen.add(key);result.valid.push(t);}
+      const key=signature(t);if(seen.get(key)){seen.set(key,seen.get(key)-1);result.duplicates.push({row:i+1,note:t.note});}else result.valid.push(t);
     }catch(e){result.invalid.push({row:i+1,error:e.message});}
   }
   return result;

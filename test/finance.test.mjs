@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyState,validateState,balances,summary,monthSummary,csv,validDate,budgetSpent,position,debtRemaining,occurrenceDate,materializeRecurring,dueOccurrences,processOccurrence,parseCSV,importDraft,cycleRange} from '../dist/finance.mjs';
+import {emptyState,validateState,balances,summary,monthSummary,csv,validDate,budgetSpent,position,debtRemaining,occurrenceDate,materializeRecurring,dueOccurrences,processOccurrence,parseCSV,importDraft,cycleRange,parseMoney,currentCycleMonth,resumeSchedule} from '../dist/finance.mjs';
 import * as XLSX from '../dist/vendor/xlsx.mjs';
 const tx=(id,type,amount,extra={})=>({id,bookId:'personal',type,amount,note:'Catatan',date:'2026-11-24',wallet:'cash',category:type==='income'?'Gaji':'Lainnya',fee:0,...extra});
 const old={version:1,wallets:[{id:'cash',name:'Tunai',initial:100000,icon:'👛'}],transactions:[{id:'a',type:'income',amount:500000,note:'Gaji',date:'2026-11-24',wallet:'cash',category:'Gaji'}],budgets:{'2026-11':{Lainnya:200000}},theme:'light'};
@@ -45,9 +45,25 @@ test('recurring schedules catch up once, preserve month-end anchors and skip con
 test('CSV preserves quoted newlines; export neutralizes formulas; import detects duplicates and errors',()=>{
   const s=emptyState();s.transactions=[tx('a','expense',35000,{note:'=HYPERLINK("bad")',category:'Makan & minum'})];const exported=csv(s);assert.match(exported,/"'=HYPERLINK\(""bad""\)"/);
   const rows=parseCSV('Tanggal,Jenis,Catatan,Kategori,Dompet,Nominal\n2026-11-24,Pengeluaran,"Makan,\nsiang",Makan & minum,Tunai,35000\n2026-11-24,Pengeluaran,"Makan,\nsiang",Makan & minum,Tunai,35000\n2026-02-30,Pengeluaran,Salah,Makan & minum,Tunai,35000');
-  const draft=importDraft(s,rows,{date:'0',type:'1',note:'2',category:'3',wallet:'4',amount:'5'},{defaultWallet:'cash'});assert.equal(draft.valid.length,1);assert.equal(draft.duplicates.length,1);assert.equal(draft.invalid.length,1);assert.equal(draft.valid[0].note,'Makan,\nsiang');assert.throws(()=>parseCSV('a,b\n"unterminated'));
+  const draft=importDraft(s,rows,{date:'0',type:'1',note:'2',category:'3',wallet:'4',amount:'5'},{defaultWallet:'cash'});assert.equal(draft.valid.length,2);assert.equal(draft.duplicates.length,0);assert.equal(draft.invalid.length,1);assert.equal(draft.valid[0].note,'Makan,\nsiang');assert.throws(()=>parseCSV('a,b\n"unterminated'));
 });
 test('Excel round trip preserves dates, numbers and literal text without evaluating formulas',()=>{
   const rows=[['Tanggal','Jenis','Catatan','Kategori','Nominal'],['2026-11-24','Pengeluaran','=2+2','Makan & minum',35000]],wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Transaksi');
   const read=XLSX.read(XLSX.write(wb,{type:'array',bookType:'xlsx'}),{type:'array'});assert.equal(read.Sheets.Transaksi.C2.t,'s');assert.equal(read.Sheets.Transaksi.C2.f,undefined);assert.deepEqual(XLSX.utils.sheet_to_json(read.Sheets.Transaksi,{header:1}),rows);
+});
+test('money input accepts Indonesian grouping and rejects decimals',()=>{
+  assert.equal(parseMoney('50.000'),50000);assert.equal(parseMoney('Rp 1.500.000'),1500000);assert.equal(parseMoney('-25.000'),-25000);
+  for(const bad of ['','50,5','35000.00','1.50','abc','1e3'])assert.ok(Number.isNaN(parseMoney(bad)),bad);
+});
+test('current pay cycle starts in the previous month before payday',()=>{
+  assert.equal(currentCycleMonth(25,'2026-12-19'),'2026-11');assert.equal(currentCycleMonth(25,'2026-12-25'),'2026-12');assert.equal(currentCycleMonth(1,'2026-01-01'),'2026-01');
+});
+test('resuming a paused schedule does not book the paused period',()=>{
+  const s=emptyState();s.recurring=[{...schedule,frequency:'monthly',startDate:'2027-01-01'}];resumeSchedule(s.recurring[0],'2027-06-15');assert.equal(materializeRecurring(s,'2027-06-15'),0);assert.equal(occurrenceDate(s.recurring[0]),'2027-07-01');
+});
+test('import keeps identical rows, rejects ambiguous decimals, skips debt rows and restores guarded notes',()=>{
+  const map={date:'0',type:'1',note:'2',category:'3',amount:'4'},opts={defaultWallet:'cash'},head='Tanggal,Jenis,Catatan,Kategori,Nominal\n';
+  const rows=parseCSV(head+"2026-12-01,Pengeluaran,'-diskon,Lainnya,5.000\n2026-12-01,Pengeluaran,'-diskon,Lainnya,5.000\n2026-12-01,Pengeluaran,Desimal,Lainnya,35000.00\n2026-12-01,Pembayaran utang/piutang,Cicil,,1000");
+  const s=emptyState(),draft=importDraft(s,rows,map,opts);assert.equal(draft.valid.length,2);assert.equal(draft.valid[0].note,'-diskon');assert.equal(draft.invalid.length,1);assert.equal(draft.skipped.length,1);
+  s.transactions=[draft.valid[0]];const again=importDraft(s,rows,map,opts);assert.equal(again.valid.length,1);assert.equal(again.duplicates.length,1);
 });

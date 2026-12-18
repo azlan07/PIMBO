@@ -1,4 +1,4 @@
-# Verifikasi Catatu mandiri 2.0
+# Verifikasi PIMBO 2.0
 
 24 November 2026
 
